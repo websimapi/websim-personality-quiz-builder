@@ -1,0 +1,220 @@
+import { createApp } from 'vue';
+import { quizTemplates } from './templates.js';
+
+createApp({
+    data() {
+        return {
+            templates: quizTemplates,
+            quiz: {
+                title: '',
+                description: '',
+                questions: [],
+                results: []
+            },
+            showPreview: false,
+            previewMode: 'start',
+            currentQuestionIndex: 0,
+            userAnswers: [],
+            previewResult: null
+        };
+    },
+    methods: {
+        loadTemplate(template) {
+            if (this.quiz.questions.length > 0 || this.quiz.results.length > 0) {
+                if (!confirm('Loading a template will replace your current quiz. Continue?')) {
+                    return;
+                }
+            }
+            
+            this.quiz = JSON.parse(JSON.stringify(template.quiz));
+        },
+        
+        resetQuiz() {
+            if (confirm('Are you sure you want to reset this quiz? All your work will be lost.')) {
+                this.quiz = {
+                    title: '',
+                    description: '',
+                    questions: [],
+                    results: []
+                };
+            }
+        },
+        
+        addQuestion() {
+            this.quiz.questions.push({
+                text: '',
+                answers: [
+                    { text: '', points: this.createEmptyPoints() },
+                    { text: '', points: this.createEmptyPoints() }
+                ]
+            });
+        },
+        
+        removeQuestion(index) {
+            this.quiz.questions.splice(index, 1);
+        },
+        
+        addAnswer(question) {
+            question.answers.push({ text: '', points: this.createEmptyPoints() });
+        },
+        
+        removeAnswer(question, index) {
+            question.answers.splice(index, 1);
+        },
+        
+        addResult() {
+            this.quiz.results.push({
+                title: '',
+                description: ''
+            });
+            
+            // Update all existing answers to have a point value for this new result
+            this.quiz.questions.forEach(question => {
+                question.answers.forEach(answer => {
+                    answer.points.push(0);
+                });
+            });
+        },
+        
+        removeResult(index) {
+            if (confirm('Removing this result will also remove its point allocations. Continue?')) {
+                this.quiz.results.splice(index, 1);
+                
+                // Remove the point allocation for this result from all answers
+                this.quiz.questions.forEach(question => {
+                    question.answers.forEach(answer => {
+                        answer.points.splice(index, 1);
+                    });
+                });
+            }
+        },
+        
+        createEmptyPoints() {
+            return Array(this.quiz.results.length).fill(0);
+        },
+        
+        previewQuiz() {
+            if (!this.validateQuiz()) {
+                return;
+            }
+            
+            this.showPreview = true;
+            this.resetPreview();
+        },
+        
+        validateQuiz() {
+            if (!this.quiz.title) {
+                alert('Your quiz needs a title!');
+                return false;
+            }
+            
+            if (this.quiz.questions.length === 0) {
+                alert('Your quiz needs at least one question!');
+                return false;
+            }
+            
+            if (this.quiz.results.length === 0) {
+                alert('Your quiz needs at least one result!');
+                return false;
+            }
+            
+            for (const question of this.quiz.questions) {
+                if (!question.text.trim()) {
+                    alert('All questions need text!');
+                    return false;
+                }
+                
+                if (question.answers.length < 2) {
+                    alert('Each question needs at least two answers!');
+                    return false;
+                }
+                
+                for (const answer of question.answers) {
+                    if (!answer.text.trim()) {
+                        alert('All answers need text!');
+                        return false;
+                    }
+                }
+            }
+            
+            for (const result of this.quiz.results) {
+                if (!result.title.trim()) {
+                    alert('All results need a title!');
+                    return false;
+                }
+                
+                if (!result.description.trim()) {
+                    alert('All results need a description!');
+                    return false;
+                }
+            }
+            
+            return true;
+        },
+        
+        resetPreview() {
+            this.previewMode = 'start';
+            this.currentQuestionIndex = 0;
+            this.userAnswers = [];
+            this.previewResult = null;
+        },
+        
+        startPreviewQuiz() {
+            this.previewMode = 'question';
+        },
+        
+        answerPreviewQuestion(answer) {
+            this.userAnswers.push(answer);
+            
+            if (this.currentQuestionIndex < this.quiz.questions.length - 1) {
+                this.currentQuestionIndex++;
+            } else {
+                this.calculateResult();
+                this.previewMode = 'result';
+            }
+        },
+        
+        calculateResult() {
+            // Calculate the total points for each result type
+            const resultPoints = Array(this.quiz.results.length).fill(0);
+            
+            this.userAnswers.forEach(answer => {
+                answer.points.forEach((points, index) => {
+                    resultPoints[index] += points;
+                });
+            });
+            
+            // Find the result with the highest points
+            let maxPoints = -1;
+            let maxIndex = 0;
+            
+            resultPoints.forEach((points, index) => {
+                if (points > maxPoints) {
+                    maxPoints = points;
+                    maxIndex = index;
+                }
+            });
+            
+            this.previewResult = this.quiz.results[maxIndex];
+        },
+        
+        exportQuiz() {
+            if (!this.validateQuiz()) {
+                return;
+            }
+            
+            const quizData = JSON.stringify(this.quiz, null, 2);
+            const blob = new Blob([quizData], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${this.quiz.title.replace(/\s+/g, '-').toLowerCase()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    }
+}).mount('#app');
+

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personality Quiz Builder</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>Personality Quiz Builder</h1>
+            <div class="actions">
+                <button @click="previewQuiz" :disabled="!quiz.title">Preview Quiz</button>
+                <button @click="exportQuiz" :disabled="!quiz.title">Export Quiz</button>
+            </div>
+        </header>
+
+        <main>
+            <div class="sidebar">
+                <div class="templates">
+                    <h2>Templates</h2>
+                    <ul>
+                        <li v-for="(template, index) in templates" :key="index" @click="loadTemplate(template)">
+                            {{ template.name }}
+                        </li>
+                    </ul>
+                </div>
+                <div class="tools">
+                    <h2>Tools</h2>
+                    <button @click="addQuestion">Add Question</button>
+                    <button @click="addResult">Add Result</button>
+                    <button @click="resetQuiz">Reset Quiz</button>
+                </div>
+            </div>
+
+            <div class="builder-container">
+                <div class="quiz-settings">
+                    <h2>Quiz Settings</h2>
+                    <div class="form-group">
+                        <label for="quiz-title">Quiz Title</label>
+                        <input id="quiz-title" type="text" v-model="quiz.title" placeholder="Enter quiz title...">
+                    </div>
+                    <div class="form-group">
+                        <label for="quiz-description">Description</label>
+                        <textarea id="quiz-description" v-model="quiz.description" placeholder="What is this quiz about?"></textarea>
+                    </div>
+                </div>
+
+                <div class="questions-container">
+                    <h2>Questions</h2>
+                    <div v-if="quiz.questions.length === 0" class="empty-state">
+                        No questions yet. Add a question or choose a template to get started.
+                    </div>
+                    <div v-for="(question, qIndex) in quiz.questions" :key="qIndex" class="question-card">
+                        <div class="card-header">
+                            <h3>Question {{ qIndex + 1 }}</h3>
+                            <button class="delete-btn" @click="removeQuestion(qIndex)">×</button>
+                        </div>
+                        <div class="form-group">
+                            <input type="text" v-model="question.text" placeholder="Enter question...">
+                        </div>
+                        <div class="answers">
+                            <div v-for="(answer, aIndex) in question.answers" :key="aIndex" class="answer-item">
+                                <input type="text" v-model="answer.text" placeholder="Answer option...">
+                                <div class="points-assignment">
+                                    <span>Points:</span>
+                                    <div class="results-points">
+                                        <div v-for="(result, rIndex) in quiz.results" :key="rIndex" class="result-point">
+                                            <label :title="result.title">{{ rIndex + 1 }}</label>
+                                            <input type="number" v-model.number="answer.points[rIndex]" min="0">
+                                        </div>
+                                    </div>
+                                </div>
+                                <button class="delete-btn small" @click="removeAnswer(question, aIndex)">×</button>
+                            </div>
+                            <button class="add-btn" @click="addAnswer(question)">+ Add Answer</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="results-container">
+                    <h2>Results</h2>
+                    <div v-if="quiz.results.length === 0" class="empty-state">
+                        No results yet. Add results to define personality types.
+                    </div>
+                    <div v-for="(result, rIndex) in quiz.results" :key="rIndex" class="result-card">
+                        <div class="card-header">
+                            <h3>Result {{ rIndex + 1 }}</h3>
+                            <button class="delete-btn" @click="removeResult(rIndex)">×</button>
+                        </div>
+                        <div class="form-group">
+                            <label>Title</label>
+                            <input type="text" v-model="result.title" placeholder="Result title...">
+                        </div>
+                        <div class="form-group">
+                            <label>Description</label>
+                            <textarea v-model="result.description" placeholder="Describe this personality type..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <div class="preview-modal" v-if="showPreview">
+            <div class="preview-content">
+                <div class="preview-header">
+                    <h2>Quiz Preview</h2>
+                    <button class="close-btn" @click="showPreview = false">×</button>
+                </div>
+                <div class="preview-body">
+                    <div v-if="previewMode === 'start'" class="preview-start">
+                        <h1>{{ quiz.title }}</h1>
+                        <p>{{ quiz.description }}</p>
+                        <button @click="startPreviewQuiz">Start Quiz</button>
+                    </div>
+                    <div v-else-if="previewMode === 'question'" class="preview-question">
+                        <h2>Question {{ currentQuestionIndex + 1 }}/{{ quiz.questions.length }}</h2>
+                        <p>{{ quiz.questions[currentQuestionIndex].text }}</p>
+                        <div class="preview-answers">
+                            <button v-for="(answer, index) in quiz.questions[currentQuestionIndex].answers" 
+                                    :key="index" 
+                                    @click="answerPreviewQuestion(answer)">
+                                {{ answer.text }}
+                            </button>
+                        </div>
+                    </div>
+                    <div v-else-if="previewMode === 'result'" class="preview-result">
+                        <h2>Your Result</h2>
+                        <h1>{{ previewResult.title }}</h1>
+                        <p>{{ previewResult.description }}</p>
+                        <button @click="resetPreview">Try Again</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="app.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+
