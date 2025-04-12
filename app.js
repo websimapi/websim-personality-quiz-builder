@@ -214,7 +214,74 @@ createApp({
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
-        }
+        },
+        
+        triggerImport() {
+            document.getElementById('quiz-import').click();
+        },
+        
+        importQuiz(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const importedQuiz = JSON.parse(e.target.result);
+                    
+                    // Validate the imported quiz structure
+                    if (!this.validateImportedQuiz(importedQuiz)) {
+                        alert('Invalid quiz format. Please check your file.');
+                        return;
+                    }
+                    
+                    if (this.quiz.questions.length > 0 || this.quiz.results.length > 0) {
+                        if (!confirm('Importing a quiz will replace your current quiz. Continue?')) {
+                            return;
+                        }
+                    }
+                    
+                    this.quiz = importedQuiz;
+                    alert('Quiz imported successfully!');
+                } catch (error) {
+                    alert('Error importing quiz. Please check your file format.');
+                }
+                
+                // Reset the file input
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        },
+        
+        validateImportedQuiz(quiz) {
+            // Check required top-level properties
+            if (!quiz.title || !quiz.description || !Array.isArray(quiz.questions) || !Array.isArray(quiz.results)) {
+                return false;
+            }
+            
+            // Validate questions
+            for (const question of quiz.questions) {
+                if (!question.text || !Array.isArray(question.answers)) {
+                    return false;
+                }
+                
+                // Validate answers
+                for (const answer of question.answers) {
+                    if (!answer.text || !Array.isArray(answer.points) || 
+                        answer.points.length !== quiz.results.length) {
+                        return false;
+                    }
+                }
+            }
+            
+            // Validate results
+            for (const result of quiz.results) {
+                if (!result.title || !result.description) {
+                    return false;
+                }
+            }
+            
+            return true;
+        },
     }
 }).mount('#app');
-

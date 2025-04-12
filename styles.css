@@ -364,6 +364,10 @@ textarea {
     background-color: #d8d2ff;
 }
 
+#quiz-import {
+    display: none;
+}
+
 @media (max-width: 768px) {
     main {
         flex-direction: column;
@@ -388,4 +392,3 @@ textarea {
         margin-bottom: 0.5rem;
     }
 }
-
