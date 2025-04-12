@@ -8,59 +8,39 @@ createApp({
             quiz: {
                 title: '',
                 description: '',
-                theme: {
-                    primaryColor: '#6a5acd',
-                    secondaryColor: '#e6e3ff',
-                    iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
-                    fontStyle: "default",
-                    backgroundPattern: "none"
-                },
                 questions: [],
-                results: [],
-                sections: {
-                    intro: {
-                        headerStyle: "standard",
-                        animation: "none",
-                        showIcons: false
-                    },
-                    questions: {
-                        style: "standard",
-                        showProgressBar: false,
-                        iconPosition: "none"
-                    },
-                    results: {
-                        layout: "standard",
-                        showBadges: false,
-                        animation: "none"
-                    }
-                }
+                results: []
             },
+            aiModels: [],
             showPreview: false,
             previewMode: 'start',
             currentQuestionIndex: 0,
             userAnswers: [],
             previewResult: null,
-            currentEmojiSet: ["😀", "🔥", "💡", "🎯", "💪"],
-            availableEmojiSets: {
-                emotions: ["😀", "😍", "🤔", "😎", "😢", "😡", "😊"],
-                objects: ["💼", "📱", "💡", "🎯", "📊", "📝", "🔑"],
-                nature: ["🌳", "🌊", "🌞", "🌈", "🌸", "🍃", "🌍"],
-                symbols: ["❤️", "⭐", "✅", "🔥", "💯", "🚀", "🎖️"],
-                activities: ["🏃", "🧘", "🎮", "🎨", "🍳", "📚", "🎭"]
-            },
-            availableThemes: [
-                { name: "Classic", primaryColor: "#6a5acd", secondaryColor: "#e6e3ff", pattern: "none" },
-                { name: "Ocean", primaryColor: "#0077be", secondaryColor: "#e0f7fa", pattern: "waves" },
-                { name: "Forest", primaryColor: "#228b22", secondaryColor: "#e8f5e9", pattern: "leaves" },
-                { name: "Sunset", primaryColor: "#ff7e00", secondaryColor: "#fff8e1", pattern: "gradient" },
-                { name: "Minimal", primaryColor: "#212121", secondaryColor: "#f5f5f5", pattern: "dots" }
-            ],
-            showThemeEditor: false,
-            showEmojiPicker: false,
-            selectedQuestion: null,
+            currentAiModel: null,
+            aiThought: '',
+            aiReaction: '',
             selectedAnswer: null,
-            selectedResult: null
+            showAiModelEditor: false,
+            editingAiModel: {
+                name: '',
+                description: '',
+                prompt: ''
+            },
+            editingModelIndex: -1,
+            editingExistingModel: false
         };
+    },
+    mounted() {
+        // Load AI models from local storage if available
+        const savedModels = localStorage.getItem('aiModels');
+        if (savedModels) {
+            try {
+                this.aiModels = JSON.parse(savedModels);
+            } catch (e) {
+                console.error("Error loading AI models from storage:", e);
+            }
+        }
     },
     methods: {
         loadTemplate(template) {
@@ -78,32 +58,8 @@ createApp({
                 this.quiz = {
                     title: '',
                     description: '',
-                    theme: {
-                        primaryColor: '#6a5acd',
-                        secondaryColor: '#e6e3ff',
-                        iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
-                        fontStyle: "default",
-                        backgroundPattern: "none"
-                    },
                     questions: [],
-                    results: [],
-                    sections: {
-                        intro: {
-                            headerStyle: "standard",
-                            animation: "none",
-                            showIcons: false
-                        },
-                        questions: {
-                            style: "standard",
-                            showProgressBar: false,
-                            iconPosition: "none"
-                        },
-                        results: {
-                            layout: "standard",
-                            showBadges: false,
-                            animation: "none"
-                        }
-                    }
+                    results: []
                 };
             }
         },
@@ -111,11 +67,9 @@ createApp({
         addQuestion() {
             this.quiz.questions.push({
                 text: '',
-                icon: '',
-                layout: 'standard',
                 answers: [
-                    { text: '', points: this.createEmptyPoints(), icon: '' },
-                    { text: '', points: this.createEmptyPoints(), icon: '' }
+                    { text: '', points: this.createEmptyPoints() },
+                    { text: '', points: this.createEmptyPoints() }
                 ]
             });
         },
@@ -125,7 +79,7 @@ createApp({
         },
         
         addAnswer(question) {
-            question.answers.push({ text: '', points: this.createEmptyPoints(), icon: '' });
+            question.answers.push({ text: '', points: this.createEmptyPoints() });
         },
         
         removeAnswer(question, index) {
@@ -135,10 +89,7 @@ createApp({
         addResult() {
             this.quiz.results.push({
                 title: '',
-                description: '',
-                icon: '',
-                color: '',
-                badges: []
+                description: ''
             });
             
             // Update all existing answers to have a point value for this new result
@@ -230,20 +181,90 @@ createApp({
             this.currentQuestionIndex = 0;
             this.userAnswers = [];
             this.previewResult = null;
+            this.currentAiModel = null;
+            this.aiThought = '';
+            this.aiReaction = '';
+            this.selectedAnswer = null;
         },
         
-        startPreviewQuiz() {
-            this.previewMode = 'question';
-        },
-        
-        answerPreviewQuestion(answer) {
-            this.userAnswers.push(answer);
+        selectAiModel(model) {
+            if (this.aiModels.length === 0) {
+                alert('Please create an AI model first!');
+                return;
+            }
             
+            this.currentAiModel = model;
+            this.previewMode = 'in-progress';
+            
+            // Start the quiz by asking the first question
+            this.currentQuestionIndex = 0;
+            this.userAnswers = [];
+            this.askCurrentQuestion();
+        },
+        
+        async askCurrentQuestion() {
+            const question = this.quiz.questions[this.currentQuestionIndex];
+            this.selectedAnswer = null;
+            this.aiThought = 'Thinking...';
+            this.previewMode = 'question';
+            
+            try {
+                // Ask the AI to think about the question
+                const completion = await websim.chat.completions.create({
+                    messages: [
+                        {
+                            role: "system",
+                            content: `${this.currentAiModel.prompt}\n\nYou are taking a personality quiz. Think about how you would answer based on your character/personality.`
+                        },
+                        {
+                            role: "user",
+                            content: `Question: ${question.text}\n\nOptions:\n${question.answers.map((a, i) => `${i+1}. ${a.text}`).join('\n')}\n\nFirst, explain your thinking process about this question. How would you approach answering it given your personality?`
+                        }
+                    ]
+                });
+                
+                this.aiThought = completion.content;
+                
+                // Now ask the AI to select an answer
+                const selectionCompletion = await websim.chat.completions.create({
+                    messages: [
+                        {
+                            role: "system",
+                            content: `${this.currentAiModel.prompt}\n\nYou are taking a personality quiz. Choose one option only that best fits your character.`
+                        },
+                        {
+                            role: "user",
+                            content: `Question: ${question.text}\n\nOptions:\n${question.answers.map((a, i) => `${i+1}. ${a.text}`).join('\n')}\n\nConsider your character and select the MOST appropriate option. Respond ONLY with the option number (1, 2, 3, etc).`
+                        }
+                    ]
+                });
+                
+                // Parse the response to get the answer number
+                const answerNumber = parseInt(selectionCompletion.content.trim().match(/\d+/)[0]);
+                if (answerNumber > 0 && answerNumber <= question.answers.length) {
+                    this.selectedAnswer = question.answers[answerNumber - 1];
+                    this.userAnswers.push(this.selectedAnswer);
+                } else {
+                    // Fallback if the AI doesn't return a valid number
+                    this.selectedAnswer = question.answers[0];
+                    this.userAnswers.push(this.selectedAnswer);
+                }
+            } catch (error) {
+                console.error("Error getting AI response:", error);
+                this.aiThought = "I'm having trouble thinking about this question...";
+                // Select a random answer as fallback
+                this.selectedAnswer = question.answers[0];
+                this.userAnswers.push(this.selectedAnswer);
+            }
+        },
+        
+        proceedToNextQuestion() {
             if (this.currentQuestionIndex < this.quiz.questions.length - 1) {
                 this.currentQuestionIndex++;
+                this.askCurrentQuestion();
             } else {
                 this.calculateResult();
-                this.previewMode = 'result';
+                this.getAiReaction();
             }
         },
         
@@ -269,6 +290,32 @@ createApp({
             });
             
             this.previewResult = this.quiz.results[maxIndex];
+        },
+        
+        async getAiReaction() {
+            this.aiReaction = "Thinking about my result...";
+            
+            try {
+                const completion = await websim.chat.completions.create({
+                    messages: [
+                        {
+                            role: "system",
+                            content: `${this.currentAiModel.prompt}\n\nYou've just taken a personality quiz and received a result. React to this result based on your character/personality.`
+                        },
+                        {
+                            role: "user",
+                            content: `You took a "${this.quiz.title}" quiz and your result is:\n\n"${this.previewResult.title}": ${this.previewResult.description}\n\nHow do you feel about this result? Does it seem accurate for your character? Give your reaction in 2-3 sentences.`
+                        }
+                    ]
+                });
+                
+                this.aiReaction = completion.content;
+            } catch (error) {
+                console.error("Error getting AI reaction:", error);
+                this.aiReaction = "I'm not sure how I feel about this result...";
+            }
+            
+            this.previewMode = 'result';
         },
         
         exportQuiz() {
@@ -354,106 +401,52 @@ createApp({
                 }
             }
             
-            // Add default theme if missing
-            if (!quiz.theme) {
-                quiz.theme = {
-                    primaryColor: '#6a5acd',
-                    secondaryColor: '#e6e3ff',
-                    iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
-                    fontStyle: "default",
-                    backgroundPattern: "none"
-                };
-            }
-            
-            // Add default sections if missing
-            if (!quiz.sections) {
-                quiz.sections = {
-                    intro: {
-                        headerStyle: "standard",
-                        animation: "none",
-                        showIcons: false
-                    },
-                    questions: {
-                        style: "standard",
-                        showProgressBar: false,
-                        iconPosition: "none"
-                    },
-                    results: {
-                        layout: "standard",
-                        showBadges: false,
-                        animation: "none"
-                    }
-                };
-            }
-            
             return true;
         },
         
-        applyTheme(theme) {
-            this.quiz.theme.primaryColor = theme.primaryColor;
-            this.quiz.theme.secondaryColor = theme.secondaryColor;
-            this.quiz.theme.backgroundPattern = theme.pattern;
+        // AI Model Management Methods
+        addAiModel() {
+            this.editingAiModel = {
+                name: '',
+                description: '',
+                prompt: ''
+            };
+            this.editingModelIndex = -1;
+            this.editingExistingModel = false;
+            this.showAiModelEditor = true;
         },
         
-        toggleThemeEditor() {
-            this.showThemeEditor = !this.showThemeEditor;
-            this.showEmojiPicker = false;
+        editAiModel(index) {
+            this.editingAiModel = JSON.parse(JSON.stringify(this.aiModels[index]));
+            this.editingModelIndex = index;
+            this.editingExistingModel = true;
+            this.showAiModelEditor = true;
         },
         
-        toggleEmojiPicker(questionIndex, answerIndex) {
-            this.showEmojiPicker = !this.showEmojiPicker;
-            this.showThemeEditor = false;
+        saveAiModel() {
+            // Validate the model data
+            if (!this.editingAiModel.name || !this.editingAiModel.prompt) {
+                alert('Please provide both a name and personality prompt for your AI model.');
+                return;
+            }
             
-            if (answerIndex !== undefined) {
-                this.selectedQuestion = questionIndex;
-                this.selectedAnswer = answerIndex;
-                this.selectedResult = null;
-            } else if (questionIndex !== undefined) {
-                this.selectedQuestion = questionIndex;
-                this.selectedAnswer = null;
-                this.selectedResult = null;
+            if (this.editingExistingModel) {
+                // Update existing model
+                this.aiModels.splice(this.editingModelIndex, 1, this.editingAiModel);
             } else {
-                this.selectedResult = questionIndex;
-                this.selectedQuestion = null;
-                this.selectedAnswer = null;
+                // Add new model
+                this.aiModels.push(this.editingAiModel);
             }
+            
+            // Save to localStorage
+            localStorage.setItem('aiModels', JSON.stringify(this.aiModels));
+            
+            // Close the editor
+            this.showAiModelEditor = false;
         },
         
-        selectEmoji(emoji) {
-            if (this.selectedAnswer !== null) {
-                // Adding emoji to answer
-                this.quiz.questions[this.selectedQuestion].answers[this.selectedAnswer].icon = emoji;
-            } else if (this.selectedQuestion !== null) {
-                // Adding emoji to question
-                this.quiz.questions[this.selectedQuestion].icon = emoji;
-            } else if (this.selectedResult !== null) {
-                // Adding emoji to result
-                this.quiz.results[this.selectedResult].icon = emoji;
-            }
-            this.showEmojiPicker = false;
-        },
-        
-        selectEmojiSet(setName) {
-            this.currentEmojiSet = this.availableEmojiSets[setName] || this.availableEmojiSets.emotions;
-        },
-        
-        addBadgeToResult(resultIndex) {
-            if (!this.quiz.results[resultIndex].badges) {
-                this.quiz.results[resultIndex].badges = [];
-            }
-            this.quiz.results[resultIndex].badges.push('New Badge');
-        },
-        
-        removeBadge(resultIndex, badgeIndex) {
-            this.quiz.results[resultIndex].badges.splice(badgeIndex, 1);
-        },
-        
-        updateQuestionLayout(questionIndex, layout) {
-            this.quiz.questions[questionIndex].layout = layout;
-        },
-        
-        updateSectionSettings(section, property, value) {
-            this.quiz.sections[section][property] = value;
-        },
+        cancelAiModelEdit() {
+            this.showAiModelEditor = false;
+        }
     }
 }).mount('#app');

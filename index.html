@@ -39,8 +39,19 @@
                     <h2>Tools</h2>
                     <button @click="addQuestion">Add Question</button>
                     <button @click="addResult">Add Result</button>
-                    <button @click="toggleThemeEditor">Theme Editor</button>
                     <button @click="resetQuiz">Reset Quiz</button>
+                </div>
+                <div class="ai-models">
+                    <h2>AI Models</h2>
+                    <div v-if="aiModels.length === 0" class="empty-state small">
+                        No AI models yet. Add a model below.
+                    </div>
+                    <ul>
+                        <li v-for="(model, index) in aiModels" :key="index" @click="editAiModel(index)">
+                            {{ model.name }}
+                        </li>
+                    </ul>
+                    <button @click="addAiModel">Add AI Model</button>
                 </div>
             </div>
 
@@ -55,72 +66,6 @@
                         <label for="quiz-description">Description</label>
                         <textarea id="quiz-description" v-model="quiz.description" placeholder="What is this quiz about?"></textarea>
                     </div>
-                    
-                    <!-- New section settings -->
-                    <div class="section-settings">
-                        <h3>Layout Settings</h3>
-                        <div class="settings-group">
-                            <label>Intro Style:</label>
-                            <select v-model="quiz.sections.intro.headerStyle">
-                                <option value="standard">Standard</option>
-                                <option value="centered">Centered</option>
-                                <option value="banner">Banner</option>
-                                <option value="minimal">Minimal</option>
-                            </select>
-                            <label>Animation:</label>
-                            <select v-model="quiz.sections.intro.animation">
-                                <option value="none">None</option>
-                                <option value="fadeIn">Fade In</option>
-                                <option value="slideUp">Slide Up</option>
-                                <option value="bounce">Bounce</option>
-                            </select>
-                            <div class="toggle-option">
-                                <label>Show Icons:</label>
-                                <input type="checkbox" v-model="quiz.sections.intro.showIcons">
-                            </div>
-                        </div>
-                        
-                        <div class="settings-group">
-                            <label>Questions Style:</label>
-                            <select v-model="quiz.sections.questions.style">
-                                <option value="standard">Standard</option>
-                                <option value="card">Card</option>
-                                <option value="minimal">Minimal</option>
-                                <option value="bubble">Bubble</option>
-                            </select>
-                            <div class="toggle-option">
-                                <label>Progress Bar:</label>
-                                <input type="checkbox" v-model="quiz.sections.questions.showProgressBar">
-                            </div>
-                            <label>Icon Position:</label>
-                            <select v-model="quiz.sections.questions.iconPosition">
-                                <option value="none">None</option>
-                                <option value="left">Left</option>
-                                <option value="top">Top</option>
-                            </select>
-                        </div>
-                        
-                        <div class="settings-group">
-                            <label>Results Layout:</label>
-                            <select v-model="quiz.sections.results.layout">
-                                <option value="standard">Standard</option>
-                                <option value="detailed">Detailed</option>
-                                <option value="compact">Compact</option>
-                                <option value="card">Card</option>
-                            </select>
-                            <div class="toggle-option">
-                                <label>Show Badges:</label>
-                                <input type="checkbox" v-model="quiz.sections.results.showBadges">
-                            </div>
-                            <label>Animation:</label>
-                            <select v-model="quiz.sections.results.animation">
-                                <option value="none">None</option>
-                                <option value="fadeIn">Fade In</option>
-                                <option value="slideUp">Slide Up</option>
-                                <option value="confetti">Confetti</option>
-                            </select>
-                        </div>
-                    </div>
                 </div>
 
                 <div class="questions-container">
@@ -130,36 +75,20 @@
                     </div>
                     <div v-for="(question, qIndex) in quiz.questions" :key="qIndex" class="question-card">
                         <div class="card-header">
-                            <div class="header-with-icon">
-                                <span v-if="question.icon" class="question-icon">{{ question.icon }}</span>
-                                <h3>Question {{ qIndex + 1 }}</h3>
-                                <button class="icon-btn" @click="toggleEmojiPicker(qIndex)">🔤</button>
-                            </div>
-                            <div class="question-actions">
-                                <select v-model="question.layout" class="layout-select">
-                                    <option value="standard">Standard Layout</option>
-                                    <option value="grid">Grid Layout</option>
-                                    <option value="columns">Columns</option>
-                                    <option value="large">Large Options</option>
-                                </select>
-                                <button class="delete-btn" @click="removeQuestion(qIndex)">×</button>
-                            </div>
+                            <h3>Question {{ qIndex + 1 }}</h3>
+                            <button class="delete-btn" @click="removeQuestion(qIndex)">×</button>
                         </div>
                         <div class="form-group">
                             <input type="text" v-model="question.text" placeholder="Enter question...">
                         </div>
                         <div class="answers">
                             <div v-for="(answer, aIndex) in question.answers" :key="aIndex" class="answer-item">
-                                <div class="answer-content">
-                                    <span v-if="answer.icon" class="answer-icon">{{ answer.icon }}</span>
-                                    <input type="text" v-model="answer.text" placeholder="Answer option...">
-                                    <button class="icon-btn small" @click="toggleEmojiPicker(qIndex, aIndex)">🔤</button>
-                                </div>
+                                <input type="text" v-model="answer.text" placeholder="Answer option...">
                                 <div class="points-assignment">
                                     <span>Points:</span>
                                     <div class="results-points">
                                         <div v-for="(result, rIndex) in quiz.results" :key="rIndex" class="result-point">
-                                            <label :title="result.title">{{ result.icon || (rIndex + 1) }}</label>
+                                            <label :title="result.title">{{ rIndex + 1 }}</label>
                                             <input type="number" v-model.number="answer.points[rIndex]" min="0">
                                         </div>
                                     </div>
@@ -176,13 +105,9 @@
                     <div v-if="quiz.results.length === 0" class="empty-state">
                         No results yet. Add results to define personality types.
                     </div>
-                    <div v-for="(result, rIndex) in quiz.results" :key="rIndex" class="result-card" :style="result.color ? `border-left-color: ${result.color}` : ''">
+                    <div v-for="(result, rIndex) in quiz.results" :key="rIndex" class="result-card">
                         <div class="card-header">
-                            <div class="header-with-icon">
-                                <span v-if="result.icon" class="result-icon">{{ result.icon }}</span>
-                                <h3>Result {{ rIndex + 1 }}</h3>
-                                <button class="icon-btn" @click="toggleEmojiPicker(rIndex)">🔤</button>
-                            </div>
+                            <h3>Result {{ rIndex + 1 }}</h3>
                             <button class="delete-btn" @click="removeResult(rIndex)">×</button>
                         </div>
                         <div class="form-group">
@@ -193,137 +118,89 @@
                             <label>Description</label>
                             <textarea v-model="result.description" placeholder="Describe this personality type..."></textarea>
                         </div>
-                        <div class="form-group">
-                            <label>Color</label>
-                            <input type="color" v-model="result.color">
-                        </div>
-                        <div class="badges-container" v-if="quiz.sections.results.showBadges">
-                            <label>Badges/Traits</label>
-                            <div class="badges-list">
-                                <div v-for="(badge, bIndex) in result.badges || []" :key="bIndex" class="badge-item">
-                                    <input type="text" v-model="result.badges[bIndex]">
-                                    <button class="delete-btn small" @click="removeBadge(rIndex, bIndex)">×</button>
-                                </div>
-                                <button class="add-btn small" @click="addBadgeToResult(rIndex)">+ Add Badge</button>
-                            </div>
-                        </div>
                     </div>
                 </div>
             </div>
         </main>
 
-        <!-- Theme Editor Modal -->
-        <div class="theme-modal" v-if="showThemeEditor">
-            <div class="theme-content">
-                <div class="modal-header">
-                    <h2>Theme Editor</h2>
-                    <button class="close-btn" @click="showThemeEditor = false">×</button>
-                </div>
-                <div class="theme-body">
-                    <div class="theme-section">
-                        <h3>Colors</h3>
-                        <div class="color-pickers">
-                            <div class="color-field">
-                                <label>Primary Color</label>
-                                <input type="color" v-model="quiz.theme.primaryColor">
-                            </div>
-                            <div class="color-field">
-                                <label>Secondary Color</label>
-                                <input type="color" v-model="quiz.theme.secondaryColor">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="theme-section">
-                        <h3>Preset Themes</h3>
-                        <div class="theme-presets">
-                            <div v-for="(theme, index) in availableThemes" :key="index" 
-                                 class="theme-preset" 
-                                 :style="{background: theme.secondaryColor}"
-                                 @click="applyTheme(theme)">
-                                <div class="theme-sample" :style="{background: theme.primaryColor}"></div>
-                                <span>{{ theme.name }}</span>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <div class="theme-section">
-                        <h3>Background Pattern</h3>
-                        <select v-model="quiz.theme.backgroundPattern">
-                            <option value="none">None</option>
-                            <option value="dots">Dots</option>
-                            <option value="lines">Lines</option>
-                            <option value="waves">Waves</option>
-                            <option value="geometric">Geometric</option>
-                            <option value="gradient">Gradient</option>
-                        </select>
-                    </div>
-                    
-                    <div class="theme-section">
-                        <h3>Font Style</h3>
-                        <select v-model="quiz.theme.fontStyle">
-                            <option value="default">Default</option>
-                            <option value="modern">Modern</option>
-                            <option value="classic">Classic</option>
-                            <option value="playful">Playful</option>
-                            <option value="formal">Formal</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Emoji Picker Modal -->
-        <div class="emoji-modal" v-if="showEmojiPicker">
-            <div class="emoji-content">
-                <div class="modal-header">
-                    <h2>Select Icon</h2>
-                    <button class="close-btn" @click="showEmojiPicker = false">×</button>
-                </div>
-                <div class="emoji-categories">
-                    <button @click="selectEmojiSet('emotions')">😀 Emotions</button>
-                    <button @click="selectEmojiSet('objects')">💼 Objects</button>
-                    <button @click="selectEmojiSet('nature')">🌳 Nature</button>
-                    <button @click="selectEmojiSet('symbols')">❤️ Symbols</button>
-                    <button @click="selectEmojiSet('activities')">🏃 Activities</button>
-                </div>
-                <div class="emoji-grid">
-                    <button v-for="(emoji, index) in currentEmojiSet" :key="index" 
-                            class="emoji-btn" @click="selectEmoji(emoji)">
-                        {{ emoji }}
-                    </button>
-                </div>
-            </div>
-        </div>
-        
         <div class="preview-modal" v-if="showPreview">
             <div class="preview-content">
                 <div class="preview-header">
-                    <h2>Quiz Preview</h2>
+                    <h2>Quiz Preview with AI</h2>
                     <button class="close-btn" @click="showPreview = false">×</button>
                 </div>
                 <div class="preview-body">
                     <div v-if="previewMode === 'start'" class="preview-start">
                         <h1>{{ quiz.title }}</h1>
                         <p>{{ quiz.description }}</p>
-                        <button @click="startPreviewQuiz">Start Quiz</button>
+                        <div class="ai-model-selector">
+                            <h3>Select an AI model to take this quiz:</h3>
+                            <div v-if="aiModels.length === 0" class="empty-state small">
+                                No AI models available. Please add an AI model first.
+                            </div>
+                            <div v-else class="ai-model-list">
+                                <div v-for="(model, index) in aiModels" :key="index" 
+                                     class="ai-model-option" 
+                                     @click="selectAiModel(model)">
+                                    <h4>{{ model.name }}</h4>
+                                    <p>{{ model.description }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div v-else-if="previewMode === 'in-progress'" class="preview-progress">
+                        <h2>AI is taking your quiz...</h2>
+                        <div class="loading-indicator">
+                            <div class="spinner"></div>
+                        </div>
+                        <p>{{ currentAiModel.name }} is answering the questions...</p>
                     </div>
                     <div v-else-if="previewMode === 'question'" class="preview-question">
                         <h2>Question {{ currentQuestionIndex + 1 }}/{{ quiz.questions.length }}</h2>
                         <p>{{ quiz.questions[currentQuestionIndex].text }}</p>
-                        <div class="preview-answers">
-                            <button v-for="(answer, index) in quiz.questions[currentQuestionIndex].answers" 
-                                    :key="index" 
-                                    @click="answerPreviewQuestion(answer)">
-                                {{ answer.text }}
-                            </button>
+                        <div class="ai-thinking">
+                            <p><strong>{{ currentAiModel.name }} is thinking:</strong></p>
+                            <p class="ai-thought">{{ aiThought }}</p>
                         </div>
+                        <p><strong>{{ currentAiModel.name }} chooses:</strong> {{ selectedAnswer ? selectedAnswer.text : "Thinking..." }}</p>
+                        <button v-if="selectedAnswer" @click="proceedToNextQuestion">Continue</button>
                     </div>
                     <div v-else-if="previewMode === 'result'" class="preview-result">
-                        <h2>Your Result</h2>
+                        <h2>Result for {{ currentAiModel.name }}</h2>
                         <h1>{{ previewResult.title }}</h1>
                         <p>{{ previewResult.description }}</p>
-                        <button @click="resetPreview">Try Again</button>
+                        <div class="ai-response">
+                            <p><strong>{{ currentAiModel.name }}'s reaction:</strong></p>
+                            <p class="ai-thought">{{ aiReaction }}</p>
+                        </div>
+                        <button @click="resetPreview">Try with Another AI</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal" v-if="showAiModelEditor">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>{{ editingExistingModel ? 'Edit AI Model' : 'Create New AI Model' }}</h2>
+                    <button class="close-btn" @click="cancelAiModelEdit">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="ai-model-name">Model Name</label>
+                        <input id="ai-model-name" type="text" v-model="editingAiModel.name" placeholder="e.g., Friendly Assistant, Historical Figure, etc.">
+                    </div>
+                    <div class="form-group">
+                        <label for="ai-model-description">Brief Description</label>
+                        <textarea id="ai-model-description" v-model="editingAiModel.description" placeholder="Describe this AI model's personality or characteristics..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="ai-model-prompt">Personality Prompt</label>
+                        <textarea id="ai-model-prompt" v-model="editingAiModel.prompt" placeholder="Instructions for how this AI model should behave and think (e.g., 'You are a cheerful optimist who always looks on the bright side...')"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button @click="cancelAiModelEdit">Cancel</button>
+                        <button @click="saveAiModel" class="primary-btn">Save Model</button>
                     </div>
                 </div>
             </div>
