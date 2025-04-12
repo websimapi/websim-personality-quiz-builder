@@ -8,14 +8,58 @@ createApp({
             quiz: {
                 title: '',
                 description: '',
+                theme: {
+                    primaryColor: '#6a5acd',
+                    secondaryColor: '#e6e3ff',
+                    iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
+                    fontStyle: "default",
+                    backgroundPattern: "none"
+                },
                 questions: [],
-                results: []
+                results: [],
+                sections: {
+                    intro: {
+                        headerStyle: "standard",
+                        animation: "none",
+                        showIcons: false
+                    },
+                    questions: {
+                        style: "standard",
+                        showProgressBar: false,
+                        iconPosition: "none"
+                    },
+                    results: {
+                        layout: "standard",
+                        showBadges: false,
+                        animation: "none"
+                    }
+                }
             },
             showPreview: false,
             previewMode: 'start',
             currentQuestionIndex: 0,
             userAnswers: [],
-            previewResult: null
+            previewResult: null,
+            currentEmojiSet: ["😀", "🔥", "💡", "🎯", "💪"],
+            availableEmojiSets: {
+                emotions: ["😀", "😍", "🤔", "😎", "😢", "😡", "😊"],
+                objects: ["💼", "📱", "💡", "🎯", "📊", "📝", "🔑"],
+                nature: ["🌳", "🌊", "🌞", "🌈", "🌸", "🍃", "🌍"],
+                symbols: ["❤️", "⭐", "✅", "🔥", "💯", "🚀", "🎖️"],
+                activities: ["🏃", "🧘", "🎮", "🎨", "🍳", "📚", "🎭"]
+            },
+            availableThemes: [
+                { name: "Classic", primaryColor: "#6a5acd", secondaryColor: "#e6e3ff", pattern: "none" },
+                { name: "Ocean", primaryColor: "#0077be", secondaryColor: "#e0f7fa", pattern: "waves" },
+                { name: "Forest", primaryColor: "#228b22", secondaryColor: "#e8f5e9", pattern: "leaves" },
+                { name: "Sunset", primaryColor: "#ff7e00", secondaryColor: "#fff8e1", pattern: "gradient" },
+                { name: "Minimal", primaryColor: "#212121", secondaryColor: "#f5f5f5", pattern: "dots" }
+            ],
+            showThemeEditor: false,
+            showEmojiPicker: false,
+            selectedQuestion: null,
+            selectedAnswer: null,
+            selectedResult: null
         };
     },
     methods: {
@@ -34,8 +78,32 @@ createApp({
                 this.quiz = {
                     title: '',
                     description: '',
+                    theme: {
+                        primaryColor: '#6a5acd',
+                        secondaryColor: '#e6e3ff',
+                        iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
+                        fontStyle: "default",
+                        backgroundPattern: "none"
+                    },
                     questions: [],
-                    results: []
+                    results: [],
+                    sections: {
+                        intro: {
+                            headerStyle: "standard",
+                            animation: "none",
+                            showIcons: false
+                        },
+                        questions: {
+                            style: "standard",
+                            showProgressBar: false,
+                            iconPosition: "none"
+                        },
+                        results: {
+                            layout: "standard",
+                            showBadges: false,
+                            animation: "none"
+                        }
+                    }
                 };
             }
         },
@@ -43,9 +111,11 @@ createApp({
         addQuestion() {
             this.quiz.questions.push({
                 text: '',
+                icon: '',
+                layout: 'standard',
                 answers: [
-                    { text: '', points: this.createEmptyPoints() },
-                    { text: '', points: this.createEmptyPoints() }
+                    { text: '', points: this.createEmptyPoints(), icon: '' },
+                    { text: '', points: this.createEmptyPoints(), icon: '' }
                 ]
             });
         },
@@ -55,7 +125,7 @@ createApp({
         },
         
         addAnswer(question) {
-            question.answers.push({ text: '', points: this.createEmptyPoints() });
+            question.answers.push({ text: '', points: this.createEmptyPoints(), icon: '' });
         },
         
         removeAnswer(question, index) {
@@ -65,7 +135,10 @@ createApp({
         addResult() {
             this.quiz.results.push({
                 title: '',
-                description: ''
+                description: '',
+                icon: '',
+                color: '',
+                badges: []
             });
             
             // Update all existing answers to have a point value for this new result
@@ -281,7 +354,106 @@ createApp({
                 }
             }
             
+            // Add default theme if missing
+            if (!quiz.theme) {
+                quiz.theme = {
+                    primaryColor: '#6a5acd',
+                    secondaryColor: '#e6e3ff',
+                    iconSet: ["😀", "🔥", "💡", "🎯", "💪"],
+                    fontStyle: "default",
+                    backgroundPattern: "none"
+                };
+            }
+            
+            // Add default sections if missing
+            if (!quiz.sections) {
+                quiz.sections = {
+                    intro: {
+                        headerStyle: "standard",
+                        animation: "none",
+                        showIcons: false
+                    },
+                    questions: {
+                        style: "standard",
+                        showProgressBar: false,
+                        iconPosition: "none"
+                    },
+                    results: {
+                        layout: "standard",
+                        showBadges: false,
+                        animation: "none"
+                    }
+                };
+            }
+            
             return true;
+        },
+        
+        applyTheme(theme) {
+            this.quiz.theme.primaryColor = theme.primaryColor;
+            this.quiz.theme.secondaryColor = theme.secondaryColor;
+            this.quiz.theme.backgroundPattern = theme.pattern;
+        },
+        
+        toggleThemeEditor() {
+            this.showThemeEditor = !this.showThemeEditor;
+            this.showEmojiPicker = false;
+        },
+        
+        toggleEmojiPicker(questionIndex, answerIndex) {
+            this.showEmojiPicker = !this.showEmojiPicker;
+            this.showThemeEditor = false;
+            
+            if (answerIndex !== undefined) {
+                this.selectedQuestion = questionIndex;
+                this.selectedAnswer = answerIndex;
+                this.selectedResult = null;
+            } else if (questionIndex !== undefined) {
+                this.selectedQuestion = questionIndex;
+                this.selectedAnswer = null;
+                this.selectedResult = null;
+            } else {
+                this.selectedResult = questionIndex;
+                this.selectedQuestion = null;
+                this.selectedAnswer = null;
+            }
+        },
+        
+        selectEmoji(emoji) {
+            if (this.selectedAnswer !== null) {
+                // Adding emoji to answer
+                this.quiz.questions[this.selectedQuestion].answers[this.selectedAnswer].icon = emoji;
+            } else if (this.selectedQuestion !== null) {
+                // Adding emoji to question
+                this.quiz.questions[this.selectedQuestion].icon = emoji;
+            } else if (this.selectedResult !== null) {
+                // Adding emoji to result
+                this.quiz.results[this.selectedResult].icon = emoji;
+            }
+            this.showEmojiPicker = false;
+        },
+        
+        selectEmojiSet(setName) {
+            this.currentEmojiSet = this.availableEmojiSets[setName] || this.availableEmojiSets.emotions;
+        },
+        
+        addBadgeToResult(resultIndex) {
+            if (!this.quiz.results[resultIndex].badges) {
+                this.quiz.results[resultIndex].badges = [];
+            }
+            this.quiz.results[resultIndex].badges.push('New Badge');
+        },
+        
+        removeBadge(resultIndex, badgeIndex) {
+            this.quiz.results[resultIndex].badges.splice(badgeIndex, 1);
+        },
+        
+        updateQuestionLayout(questionIndex, layout) {
+            this.quiz.questions[questionIndex].layout = layout;
+        },
+        
+        updateSectionSettings(section, property, value) {
+            this.quiz.sections[section][property] = value;
         },
     }
 }).mount('#app');
