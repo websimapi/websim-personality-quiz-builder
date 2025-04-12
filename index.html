@@ -18,6 +18,8 @@
         <header>
             <h1>Personality Quiz Builder</h1>
             <div class="actions">
+                <input type="file" id="quiz-import" accept=".json" @change="importQuiz">
+                <button @click="triggerImport">Import Quiz</button>
                 <button @click="previewQuiz" :disabled="!quiz.title">Preview Quiz</button>
                 <button @click="exportQuiz" :disabled="!quiz.title">Export Quiz</button>
             </div>
@@ -35,8 +37,6 @@
                 </div>
                 <div class="tools">
                     <h2>Tools</h2>
-                    <input type="file" id="quiz-import" accept=".json" style="display: none" @change="importQuiz">
-                    <button @click="triggerImport">Import Quiz</button>
                     <button @click="addQuestion">Add Question</button>
                     <button @click="addResult">Add Result</button>
                     <button @click="resetQuiz">Reset Quiz</button>

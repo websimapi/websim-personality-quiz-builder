@@ -40,12 +40,18 @@ header {
     box-shadow: var(--shadow);
 }
 
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
 .actions button {
+    white-space: nowrap;
     background: white;
     color: var(--primary-color);
     border: none;
     padding: 0.5rem 1rem;
-    margin-left: 0.5rem;
     border-radius: var(--border-radius);
     font-weight: bold;
     cursor: pointer;
