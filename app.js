@@ -1,5 +1,6 @@
 import { createApp } from 'vue';
 import { quizTemplates } from './templates.js';
+import { AudioUtils } from './audioUtils.js';
 
 createApp({
     data() {
@@ -20,6 +21,12 @@ createApp({
             isGeneratingImage: false
         };
     },
+    mounted() {
+        // Initialize audio context with a silent sound on first user interaction
+        document.addEventListener('click', () => {
+            AudioUtils.init();
+        }, { once: true });
+    },
     methods: {
         loadTemplate(template) {
             if (this.quiz.questions.length > 0 || this.quiz.results.length > 0) {
@@ -29,6 +36,7 @@ createApp({
             }
             
             this.quiz = JSON.parse(JSON.stringify(template.quiz));
+            AudioUtils.playClickSound();
         },
         
         resetQuiz() {
@@ -39,6 +47,9 @@ createApp({
                     questions: [],
                     results: []
                 };
+                AudioUtils.playRemoveSound();
+            } else {
+                AudioUtils.playClickSound();
             }
         },
         
@@ -50,18 +61,22 @@ createApp({
                     { text: '', points: this.createEmptyPoints() }
                 ]
             });
+            AudioUtils.playAddSound();
         },
         
         removeQuestion(index) {
             this.quiz.questions.splice(index, 1);
+            AudioUtils.playRemoveSound();
         },
         
         addAnswer(question) {
             question.answers.push({ text: '', points: this.createEmptyPoints() });
+            AudioUtils.playAddSound();
         },
         
         removeAnswer(question, index) {
             question.answers.splice(index, 1);
+            AudioUtils.playRemoveSound();
         },
         
         addResult() {
@@ -76,6 +91,8 @@ createApp({
                     answer.points.push(0);
                 });
             });
+            
+            AudioUtils.playAddSound();
         },
         
         removeResult(index) {
@@ -88,6 +105,10 @@ createApp({
                         answer.points.splice(index, 1);
                     });
                 });
+                
+                AudioUtils.playRemoveSound();
+            } else {
+                AudioUtils.playClickSound();
             }
         },
         
@@ -102,6 +123,7 @@ createApp({
             
             this.showPreview = true;
             this.resetPreview();
+            AudioUtils.playClickSound();
         },
         
         validateQuiz() {
@@ -164,16 +186,19 @@ createApp({
         
         startPreviewQuiz() {
             this.previewMode = 'question';
+            AudioUtils.playClickSound();
         },
         
         answerPreviewQuestion(answer) {
             this.userAnswers.push(answer);
+            AudioUtils.playAnswerSound();
             
             if (this.currentQuestionIndex < this.quiz.questions.length - 1) {
                 this.currentQuestionIndex++;
             } else {
                 this.calculateResult();
                 this.previewMode = 'result';
+                setTimeout(() => AudioUtils.playSuccessSound(), 300);
             }
         },
         
@@ -251,10 +276,13 @@ createApp({
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
+            
+            AudioUtils.playClickSound();
         },
         
         triggerImport() {
             document.getElementById('quiz-import').click();
+            AudioUtils.playClickSound();
         },
         
         importQuiz(event) {
@@ -269,19 +297,23 @@ createApp({
                     // Validate the imported quiz structure
                     if (!this.validateImportedQuiz(importedQuiz)) {
                         alert('Invalid quiz format. Please check your file.');
+                        AudioUtils.playRemoveSound();
                         return;
                     }
                     
                     if (this.quiz.questions.length > 0 || this.quiz.results.length > 0) {
                         if (!confirm('Importing a quiz will replace your current quiz. Continue?')) {
+                            AudioUtils.playClickSound();
                             return;
                         }
                     }
                     
                     this.quiz = importedQuiz;
                     alert('Quiz imported successfully!');
+                    AudioUtils.playSuccessSound();
                 } catch (error) {
                     alert('Error importing quiz. Please check your file format.');
+                    AudioUtils.playRemoveSound();
                 }
                 
                 // Reset the file input

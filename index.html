@@ -115,7 +115,7 @@
             <div class="preview-content">
                 <div class="preview-header">
                     <h2>Quiz Preview</h2>
-                    <button class="close-btn" @click="showPreview = false">×</button>
+                    <button class="close-btn" @click="showPreview = false; AudioUtils.playClickSound()">×</button>
                 </div>
                 <div class="preview-body">
                     <div v-if="previewMode === 'start'" class="preview-start">
