@@ -18,7 +18,8 @@ createApp({
             userAnswers: [],
             previewResult: null,
             resultImage: null,
-            isGeneratingImage: false
+            isGeneratingImage: false,
+            AudioUtils: AudioUtils
         };
     },
     mounted() {
