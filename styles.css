@@ -411,6 +411,211 @@ textarea {
     100% { transform: rotate(360deg); }
 }
 
+.gallery-btn {
+    background-color: #ff9f43 !important;
+    color: white !important;
+}
+
+.publish-btn {
+    background-color: #20bf6b !important;
+    color: white !important;
+}
+
+.gallery-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.gallery-content {
+    width: 90%;
+    max-width: 1000px;
+    height: 85vh;
+    background-color: white;
+    border-radius: var(--border-radius);
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+}
+
+.gallery-header {
+    padding: 1rem 1.5rem;
+    background-color: var(--primary-color);
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.gallery-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1rem;
+}
+
+.gallery-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.search-box {
+    flex: 1;
+    min-width: 200px;
+}
+
+.search-box input {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+}
+
+.tabs {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.tabs button {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background-color: white;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tabs button.active {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+}
+
+.gallery-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.5rem;
+}
+
+.gallery-item {
+    border-radius: var(--border-radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: transform 0.2s;
+    background-color: white;
+    border: 1px solid var(--border-color);
+}
+
+.gallery-item:hover {
+    transform: translateY(-5px);
+}
+
+.gallery-item-content {
+    padding: 1.5rem;
+}
+
+.gallery-item h3 {
+    margin-bottom: 0.5rem;
+    color: var(--primary-color);
+}
+
+.gallery-item .creator {
+    font-size: 0.9rem;
+    color: var(--light-text);
+    margin-bottom: 1rem;
+}
+
+.gallery-item .description {
+    color: var(--text-color);
+    margin-bottom: 1rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.quiz-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--light-text);
+    margin-bottom: 1rem;
+}
+
+.gallery-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.gallery-actions button {
+    flex: 1;
+    padding: 0.5rem;
+    border: none;
+    border-radius: var(--border-radius);
+    cursor: pointer;
+    font-weight: 500;
+    transition: background-color 0.2s;
+}
+
+.play-btn {
+    background-color: var(--primary-color);
+    color: white;
+}
+
+.play-btn:hover {
+    background-color: #5849b8;
+}
+
+.edit-btn {
+    background-color: #4b7bec;
+    color: white;
+}
+
+.edit-btn:hover {
+    background-color: #3867d6;
+}
+
+.delete-gallery-btn {
+    background-color: var(--secondary-color);
+    color: white;
+}
+
+.delete-gallery-btn:hover {
+    background-color: #ee5253;
+}
+
+.gallery-loading, .gallery-empty {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2rem;
+    color: var(--light-text);
+}
+
+.back-to-gallery {
+    background-color: #ff9f43;
+    color: white;
+    border: none;
+    padding: 0.75rem 2rem;
+    border-radius: var(--border-radius);
+    margin-left: 1rem;
+    font-size: 1.1rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.back-to-gallery:hover {
+    background-color: #f39c12;
+}
+
 @media (max-width: 768px) {
     main {
         flex-direction: column;
@@ -433,5 +638,14 @@ textarea {
     .answer-item input {
         margin-right: 0;
         margin-bottom: 0.5rem;
+    }
+    
+    .gallery-list {
+        grid-template-columns: 1fr;
+    }
+    
+    .gallery-controls {
+        flex-direction: column;
+        align-items: stretch;
     }
 }

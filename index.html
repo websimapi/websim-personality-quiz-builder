@@ -22,6 +22,8 @@
                 <button @click="previewQuiz" :disabled="!quiz.title">Preview Quiz</button>
                 <button @click="exportQuiz" :disabled="!quiz.title">Export Quiz</button>
                 <button @click="triggerImport">Import Quiz</button>
+                <button @click="openGallery" class="gallery-btn">Quiz Gallery</button>
+                <button @click="publishQuiz" :disabled="!quiz.title" class="publish-btn">Publish Quiz</button>
             </div>
         </header>
 
@@ -111,6 +113,7 @@
             </div>
         </main>
 
+        <!-- Preview Modal -->
         <div class="preview-modal" v-if="showPreview">
             <div class="preview-content">
                 <div class="preview-header">
@@ -146,6 +149,95 @@
                         </div>
                         <p>{{ previewResult.description }}</p>
                         <button @click="resetPreview">Try Again</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Gallery Modal -->
+        <div class="gallery-modal" v-if="showGallery">
+            <div class="gallery-content">
+                <div class="gallery-header">
+                    <h2>Quiz Gallery</h2>
+                    <button class="close-btn" @click="showGallery = false; AudioUtils.playClickSound()">×</button>
+                </div>
+                <div class="gallery-body">
+                    <div class="gallery-controls">
+                        <div class="search-box">
+                            <input type="text" v-model="searchQuery" placeholder="Search quizzes..." @input="searchQuizzes">
+                        </div>
+                        <div class="tabs">
+                            <button :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'; AudioUtils.playClickSound()">All Quizzes</button>
+                            <button :class="{ active: activeTab === 'mine' }" @click="activeTab = 'mine'; AudioUtils.playClickSound()">My Quizzes</button>
+                        </div>
+                    </div>
+                    <div class="gallery-list">
+                        <div v-if="loading" class="gallery-loading">
+                            <div class="loading-spinner"></div>
+                            <p>Loading quizzes...</p>
+                        </div>
+                        <div v-else-if="filteredQuizzes.length === 0" class="gallery-empty">
+                            <p>No quizzes found. Be the first to publish one!</p>
+                        </div>
+                        <div v-for="(galleryQuiz, index) in filteredQuizzes" :key="galleryQuiz.id" class="gallery-item">
+                            <div class="gallery-item-content">
+                                <h3>{{ galleryQuiz.quizData.title }}</h3>
+                                <p class="creator">By {{ galleryQuiz.username }}</p>
+                                <p class="description">{{ galleryQuiz.quizData.description.substring(0, 100) }}{{ galleryQuiz.quizData.description.length > 100 ? '...' : '' }}</p>
+                                <div class="quiz-meta">
+                                    <span>{{ galleryQuiz.quizData.questions.length }} questions</span>
+                                    <span>{{ formatDate(galleryQuiz.created_at) }}</span>
+                                </div>
+                                <div class="gallery-actions">
+                                    <button @click="playGalleryQuiz(galleryQuiz)" class="play-btn">Play Quiz</button>
+                                    <button v-if="galleryQuiz.username === currentUsername" @click="loadFromGallery(galleryQuiz)" class="edit-btn">Edit</button>
+                                    <button v-if="galleryQuiz.username === currentUsername" @click="deleteFromGallery(galleryQuiz)" class="delete-gallery-btn">Delete</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Play Shared Quiz Modal -->
+        <div class="preview-modal" v-if="showSharedQuiz">
+            <div class="preview-content">
+                <div class="preview-header">
+                    <h2>{{ sharedQuiz.quizData.title }}</h2>
+                    <button class="close-btn" @click="showSharedQuiz = false; AudioUtils.playClickSound()">×</button>
+                </div>
+                <div class="preview-body">
+                    <div v-if="sharedQuizMode === 'start'" class="preview-start">
+                        <h1>{{ sharedQuiz.quizData.title }}</h1>
+                        <p class="creator">By {{ sharedQuiz.username }}</p>
+                        <p>{{ sharedQuiz.quizData.description }}</p>
+                        <button @click="startSharedQuiz">Start Quiz</button>
+                    </div>
+                    <div v-else-if="sharedQuizMode === 'question'" class="preview-question">
+                        <h2>Question {{ currentQuestionIndex + 1 }}/{{ sharedQuiz.quizData.questions.length }}</h2>
+                        <p>{{ sharedQuiz.quizData.questions[currentQuestionIndex].text }}</p>
+                        <div class="preview-answers">
+                            <button v-for="(answer, index) in sharedQuiz.quizData.questions[currentQuestionIndex].answers" 
+                                    :key="index" 
+                                    @click="answerSharedQuestion(answer)">
+                                {{ answer.text }}
+                            </button>
+                        </div>
+                    </div>
+                    <div v-else-if="sharedQuizMode === 'result'" class="preview-result">
+                        <h2>Your Result</h2>
+                        <h1>{{ sharedQuizResult.title }}</h1>
+                        <div class="result-image-container" v-if="resultImage">
+                            <img :src="resultImage" alt="Result visualization" class="result-image">
+                        </div>
+                        <div class="result-image-loading" v-else-if="isGeneratingImage">
+                            <p>Generating your personality image...</p>
+                            <div class="loading-spinner"></div>
+                        </div>
+                        <p>{{ sharedQuizResult.description }}</p>
+                        <button @click="resetSharedQuiz">Try Again</button>
+                        <button @click="showSharedQuiz = false; showGallery = true; AudioUtils.playClickSound()" class="back-to-gallery">Back to Gallery</button>
                     </div>
                 </div>
             </div>
