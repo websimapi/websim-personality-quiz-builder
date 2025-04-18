@@ -47,6 +47,12 @@ createApp({
         // Initialize WebsimSocket for database connection
         this.room = new WebsimSocket();
         
+        // Set up subscription to quiz collection
+        this.room.collection('quiz').subscribe(quizzes => {
+            this.galleryQuizzes = quizzes;
+            this.applyGalleryFilters();
+        });
+        
         // Get current username
         try {
             const creator = await window.websim.getCreatedBy();
@@ -393,13 +399,20 @@ createApp({
             this.searchQuery = '';
             AudioUtils.playClickSound();
             
-            await this.loadGalleryQuizzes();
+            // Loading state is managed by the subscription now,
+            // but we'll still show loading indicator briefly
+            this.loading = true;
+            setTimeout(() => {
+                this.loading = false;
+            }, 500);
         },
         
         async loadGalleryQuizzes() {
             this.loading = true;
             
             try {
+                // The subscription will automatically keep galleryQuizzes updated,
+                // but we can force a refresh here
                 const quizzes = await this.room.collection('quiz').getList();
                 this.galleryQuizzes = quizzes;
                 this.applyGalleryFilters();
@@ -422,10 +435,16 @@ createApp({
             // Filter by search query
             if (this.searchQuery.trim()) {
                 const query = this.searchQuery.toLowerCase();
-                filtered = filtered.filter(quiz => 
-                    quiz.quizData.title.toLowerCase().includes(query) || 
-                    quiz.quizData.description.toLowerCase().includes(query)
-                );
+                filtered = filtered.filter(quiz => {
+                    // Add safety checks to handle potentially malformed data
+                    if (!quiz.quizData) return false;
+                    
+                    const title = quiz.quizData.title || '';
+                    const description = quiz.quizData.description || '';
+                    
+                    return title.toLowerCase().includes(query) || 
+                           description.toLowerCase().includes(query);
+                });
             }
             
             // Sort by newest first (they're already sorted, but just to be explicit)
@@ -451,7 +470,7 @@ createApp({
                 // Find if this user already has a quiz with this title
                 const existingQuiz = this.galleryQuizzes.find(q => 
                     q.username === this.currentUsername && 
-                    q.quizData.title === quizToPublish.title
+                    q.quizData && q.quizData.title === quizToPublish.title
                 );
                 
                 if (existingQuiz) {
@@ -512,6 +531,11 @@ createApp({
         },
         
         playGalleryQuiz(galleryQuiz) {
+            if (!galleryQuiz || !galleryQuiz.quizData) {
+                alert('This quiz appears to be invalid. Please try another one.');
+                return;
+            }
+            
             this.sharedQuiz = galleryQuiz;
             this.resetSharedQuiz();
             this.showGallery = false;
@@ -534,18 +558,22 @@ createApp({
             const quizId = urlParams.get('quizId');
             
             if (quizId) {
+                this.loading = true;
                 try {
-                    // Try to load the quiz from the database
-                    const quizzes = await this.room.collection('quiz').getList();
-                    const sharedQuiz = quizzes.find(q => q.id === quizId);
+                    // Try to fetch the specific quiz directly instead of filtering the list
+                    const quizzes = await this.room.collection('quiz').filter({ id: quizId }).getList();
+                    const sharedQuiz = quizzes[0]; // Should be only one result with this ID
                     
-                    if (sharedQuiz) {
+                    if (sharedQuiz && sharedQuiz.quizData) {
                         this.playGalleryQuiz(sharedQuiz);
                     } else {
-                        alert('The shared quiz could not be found.');
+                        alert('The shared quiz could not be found or is invalid.');
                     }
                 } catch (error) {
                     console.error('Error loading shared quiz:', error);
+                    alert('Failed to load the shared quiz. Please try again later.');
+                } finally {
+                    this.loading = false;
                 }
             }
         },
@@ -577,13 +605,21 @@ createApp({
         },
         
         calculateSharedResult() {
+            if (!this.sharedQuiz || !this.sharedQuiz.quizData || !this.sharedQuiz.quizData.results) {
+                alert('Quiz data is invalid. Unable to calculate result.');
+                this.sharedQuizMode = 'start';
+                return;
+            }
+            
             // Calculate the total points for each result type
             const resultPoints = Array(this.sharedQuiz.quizData.results.length).fill(0);
             
             this.userAnswers.forEach(answer => {
-                answer.points.forEach((points, index) => {
-                    resultPoints[index] += points;
-                });
+                if (answer && Array.isArray(answer.points)) {
+                    answer.points.forEach((points, index) => {
+                        resultPoints[index] += points;
+                    });
+                }
             });
             
             // Find the result with the highest points

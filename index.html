@@ -181,11 +181,18 @@
                         </div>
                         <div v-for="(galleryQuiz, index) in filteredQuizzes" :key="galleryQuiz.id" class="gallery-item">
                             <div class="gallery-item-content">
-                                <h3>{{ galleryQuiz.quizData.title }}</h3>
+                                <h3 v-if="galleryQuiz.quizData && galleryQuiz.quizData.title">{{ galleryQuiz.quizData.title }}</h3>
+                                <h3 v-else>Untitled Quiz</h3>
                                 <p class="creator">By {{ galleryQuiz.username }}</p>
-                                <p class="description">{{ galleryQuiz.quizData.description.substring(0, 100) }}{{ galleryQuiz.quizData.description.length > 100 ? '...' : '' }}</p>
+                                <p class="description" v-if="galleryQuiz.quizData && galleryQuiz.quizData.description">
+                                    {{ galleryQuiz.quizData.description.substring(0, 100) }}{{ galleryQuiz.quizData.description.length > 100 ? '...' : '' }}
+                                </p>
+                                <p class="description" v-else>No description available</p>
                                 <div class="quiz-meta">
-                                    <span>{{ galleryQuiz.quizData.questions.length }} questions</span>
+                                    <span v-if="galleryQuiz.quizData && galleryQuiz.quizData.questions">
+                                        {{ galleryQuiz.quizData.questions.length }} questions
+                                    </span>
+                                    <span v-else>Unknown questions</span>
                                     <span>{{ formatDate(galleryQuiz.created_at) }}</span>
                                 </div>
                                 <div class="gallery-actions">
