@@ -11,36 +11,14 @@ createApp({
                 questions: [],
                 results: []
             },
-            aiModels: [],
             showPreview: false,
             previewMode: 'start',
             currentQuestionIndex: 0,
             userAnswers: [],
             previewResult: null,
-            currentAiModel: null,
-            aiThought: '',
-            aiReaction: '',
-            selectedAnswer: null,
-            showAiModelEditor: false,
-            editingAiModel: {
-                name: '',
-                description: '',
-                prompt: ''
-            },
-            editingModelIndex: -1,
-            editingExistingModel: false
+            resultImage: null,
+            isGeneratingImage: false
         };
-    },
-    mounted() {
-        // Load AI models from local storage if available
-        const savedModels = localStorage.getItem('aiModels');
-        if (savedModels) {
-            try {
-                this.aiModels = JSON.parse(savedModels);
-            } catch (e) {
-                console.error("Error loading AI models from storage:", e);
-            }
-        }
     },
     methods: {
         loadTemplate(template) {
@@ -181,90 +159,21 @@ createApp({
             this.currentQuestionIndex = 0;
             this.userAnswers = [];
             this.previewResult = null;
-            this.currentAiModel = null;
-            this.aiThought = '';
-            this.aiReaction = '';
-            this.selectedAnswer = null;
+            this.resultImage = null;
         },
         
-        selectAiModel(model) {
-            if (this.aiModels.length === 0) {
-                alert('Please create an AI model first!');
-                return;
-            }
-            
-            this.currentAiModel = model;
-            this.previewMode = 'in-progress';
-            
-            // Start the quiz by asking the first question
-            this.currentQuestionIndex = 0;
-            this.userAnswers = [];
-            this.askCurrentQuestion();
-        },
-        
-        async askCurrentQuestion() {
-            const question = this.quiz.questions[this.currentQuestionIndex];
-            this.selectedAnswer = null;
-            this.aiThought = 'Thinking...';
+        startPreviewQuiz() {
             this.previewMode = 'question';
-            
-            try {
-                // Ask the AI to think about the question
-                const completion = await websim.chat.completions.create({
-                    messages: [
-                        {
-                            role: "system",
-                            content: `${this.currentAiModel.prompt}\n\nYou are taking a personality quiz. Think about how you would answer based on your character/personality.`
-                        },
-                        {
-                            role: "user",
-                            content: `Question: ${question.text}\n\nOptions:\n${question.answers.map((a, i) => `${i+1}. ${a.text}`).join('\n')}\n\nFirst, explain your thinking process about this question. How would you approach answering it given your personality?`
-                        }
-                    ]
-                });
-                
-                this.aiThought = completion.content;
-                
-                // Now ask the AI to select an answer
-                const selectionCompletion = await websim.chat.completions.create({
-                    messages: [
-                        {
-                            role: "system",
-                            content: `${this.currentAiModel.prompt}\n\nYou are taking a personality quiz. Choose one option only that best fits your character.`
-                        },
-                        {
-                            role: "user",
-                            content: `Question: ${question.text}\n\nOptions:\n${question.answers.map((a, i) => `${i+1}. ${a.text}`).join('\n')}\n\nConsider your character and select the MOST appropriate option. Respond ONLY with the option number (1, 2, 3, etc).`
-                        }
-                    ]
-                });
-                
-                // Parse the response to get the answer number
-                const answerNumber = parseInt(selectionCompletion.content.trim().match(/\d+/)[0]);
-                if (answerNumber > 0 && answerNumber <= question.answers.length) {
-                    this.selectedAnswer = question.answers[answerNumber - 1];
-                    this.userAnswers.push(this.selectedAnswer);
-                } else {
-                    // Fallback if the AI doesn't return a valid number
-                    this.selectedAnswer = question.answers[0];
-                    this.userAnswers.push(this.selectedAnswer);
-                }
-            } catch (error) {
-                console.error("Error getting AI response:", error);
-                this.aiThought = "I'm having trouble thinking about this question...";
-                // Select a random answer as fallback
-                this.selectedAnswer = question.answers[0];
-                this.userAnswers.push(this.selectedAnswer);
-            }
         },
         
-        proceedToNextQuestion() {
+        answerPreviewQuestion(answer) {
+            this.userAnswers.push(answer);
+            
             if (this.currentQuestionIndex < this.quiz.questions.length - 1) {
                 this.currentQuestionIndex++;
-                this.askCurrentQuestion();
             } else {
                 this.calculateResult();
-                this.getAiReaction();
+                this.previewMode = 'result';
             }
         },
         
@@ -290,32 +199,40 @@ createApp({
             });
             
             this.previewResult = this.quiz.results[maxIndex];
+            
+            // Generate image for the result
+            this.generateResultImage();
         },
         
-        async getAiReaction() {
-            this.aiReaction = "Thinking about my result...";
+        async generateResultImage() {
+            this.isGeneratingImage = true;
+            this.resultImage = null;
             
             try {
-                const completion = await websim.chat.completions.create({
-                    messages: [
-                        {
-                            role: "system",
-                            content: `${this.currentAiModel.prompt}\n\nYou've just taken a personality quiz and received a result. React to this result based on your character/personality.`
-                        },
-                        {
-                            role: "user",
-                            content: `You took a "${this.quiz.title}" quiz and your result is:\n\n"${this.previewResult.title}": ${this.previewResult.description}\n\nHow do you feel about this result? Does it seem accurate for your character? Give your reaction in 2-3 sentences.`
-                        }
-                    ]
+                // Create a prompt based on the result title and description
+                const resultTitle = this.previewResult.title;
+                const resultType = this.quiz.title.replace("What's Your ", "").replace("What Type of ", "").replace("Which ", ""); 
+                
+                // Create a detailed prompt that will generate a relevant image
+                const prompt = `A professional, colorful illustration representing a ${resultTitle} ${resultType}. 
+                                The image should visually represent the key traits: ${this.previewResult.description.substring(0, 100)}. 
+                                Clean, modern style, suitable for a personality quiz result.`;
+                
+                // Use the LLM to generate an image
+                const result = await websim.imageGen({
+                    prompt: prompt,
+                    aspect_ratio: "4:3"
                 });
                 
-                this.aiReaction = completion.content;
+                // Set the image URL
+                this.resultImage = result.url;
             } catch (error) {
-                console.error("Error getting AI reaction:", error);
-                this.aiReaction = "I'm not sure how I feel about this result...";
+                console.error('Failed to generate image:', error);
+                // Provide a fallback message if image generation fails
+                this.resultImage = null;
+            } finally {
+                this.isGeneratingImage = false;
             }
-            
-            this.previewMode = 'result';
         },
         
         exportQuiz() {
@@ -403,50 +320,5 @@ createApp({
             
             return true;
         },
-        
-        // AI Model Management Methods
-        addAiModel() {
-            this.editingAiModel = {
-                name: '',
-                description: '',
-                prompt: ''
-            };
-            this.editingModelIndex = -1;
-            this.editingExistingModel = false;
-            this.showAiModelEditor = true;
-        },
-        
-        editAiModel(index) {
-            this.editingAiModel = JSON.parse(JSON.stringify(this.aiModels[index]));
-            this.editingModelIndex = index;
-            this.editingExistingModel = true;
-            this.showAiModelEditor = true;
-        },
-        
-        saveAiModel() {
-            // Validate the model data
-            if (!this.editingAiModel.name || !this.editingAiModel.prompt) {
-                alert('Please provide both a name and personality prompt for your AI model.');
-                return;
-            }
-            
-            if (this.editingExistingModel) {
-                // Update existing model
-                this.aiModels.splice(this.editingModelIndex, 1, this.editingAiModel);
-            } else {
-                // Add new model
-                this.aiModels.push(this.editingAiModel);
-            }
-            
-            // Save to localStorage
-            localStorage.setItem('aiModels', JSON.stringify(this.aiModels));
-            
-            // Close the editor
-            this.showAiModelEditor = false;
-        },
-        
-        cancelAiModelEdit() {
-            this.showAiModelEditor = false;
-        }
     }
 }).mount('#app');
